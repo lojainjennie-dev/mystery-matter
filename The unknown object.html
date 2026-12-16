@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>المجسم المجهول</title>
+  <!-- خطوط عربية حديثة -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <!-- مكتبة Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- مكتبة Three.js للرسوميات ثلاثية الأبعاد WebGL -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Tajawal', 'sans-serif'],
+          },
+          colors: {
+            void: '#020617',
+            holo: {
+              cyan: '#00F5D4',
+              blue: '#00BBF9',
+              purple: '#9B5DE5',
+              amber: '#FEE440',
+              rose: '#F15BB5',
+              emerald: '#10B981'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Cairo', sans-serif;
+      background-color: #020617;
+      color: #F8FAFC;
+      overflow-x: hidden;
+      margin: 0;
+    }
+
+    /* ألواح زجاجية هولوغرافية */
+    .hud-glass {
+      background: rgba(7, 13, 30, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(0, 245, 212, 0.24);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 0 18px rgba(0, 245, 212, 0.04);
+    }
+
+    .hud-glass-purple {
+      background: rgba(14, 10, 34, 0.82);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(155, 93, 229, 0.35);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+    }
+
+    .glow-text-cyan {
+      text-shadow: 0 0 16px rgba(0, 245, 212, 0.6);
+    }
+
+    /* منزلق درجة الحرارة الحراري */
+    input[type="range"].plasma-slider {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38BDF8 0%, #10B981 28%, #F59E0B 62%, #EF4444 100%);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].plasma-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 3px solid #00F5D4;
+      box-shadow: 0 0 14px #00F5D4;
+      cursor: grab;
+    }
+
+    /* أزرار المختبر التفاعلية */
+    .tool-btn {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.8);
+    }
+    .tool-btn:hover {
+      border-color: rgba(0, 245, 212, 0.55);
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 245, 212, 0.16);
+    }
+    .tool-btn.active-tool {
+      border-color: #00F5D4;
+      background: linear-gradient(135deg, rgba(0, 245, 212, 0.22), rgba(0, 187, 249, 0.16));
+      box-shadow: 0 0 22px rgba(0, 245, 212, 0.32);
+    }
+
+    @keyframes pulseRing {
+      0%, 100% { box-shadow: 0 0 14px rgba(0, 245, 212, 0.3); }
+      50% { box-shadow: 0 0 28px rgba(0, 245, 212, 0.7); }
+    }
+    .pulse-cta {
+      animation: pulseRing 2.4s infinite;
+    }
+
+    /* شريط التمرير */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #020617; }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 245, 212, 0.3); border-radius: 999px; }
+
+    /* تنسيقات الطباعة للشهادة النهائية */
+    @media print {
+      body {
+        background: #ffffff !important;
+        color: #0f172a !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #certificate-sheet {
+        border: 4px double #0284c7 !important;
+        background: #f8fafc !important;
+        color: #0f172a !important;
+        box-shadow: none !important;
+      }
+      #certificate-sheet * {
+        color: #0f172a !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between select-none">
+
+  <!-- ==================== الشريط العلوي للمختبر ==================== -->
+  <header class="sticky top-0 z-40 hud-glass border-x-0 border-t-0 px-4 py-3 no-print">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- الهوية والعنوان -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/30">
+          <svg class="w-6 h-6 text-slate-950" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"></polygon>
+            <circle cx="12" cy="12" r="3.5"></circle>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-wide bg-gradient-to-l from-cyan-300 via-white to-purple-300 bg-clip-text text-transparent glow-text-cyan">
+            المجسم المجهول
+          </h1>
+          <p class="text-[11px] text-cyan-300/80 font-semibold">مختبر المحاكاة ثلاثي الأبعاد لعلوم المادة</p>
+        </div>
+      </div>
+
+      <!-- مؤشرات الأداء والأزرار -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <div id="hud-mission-pill" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-cyan-500/30 text-xs">
+          <span class="text-slate-400">المهمة:</span>
+          <span id="hud-mission-num" class="font-black text-cyan-300">1 / 5</span>
+        </div>
+
+        <div id="hud-score-pill" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-emerald-500/30 text-xs">
+          <span class="text-slate-400">النقاط:</span>
+          <span id="hud-score-val" class="font-black text-emerald-400">0</span>
+        </div>
+
+        <button onclick="toggleGuide(true)" class="px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-cyan-300 text-xs font-bold transition flex items-center gap-1.5">
+          <span>📘</span>
+          <span class="hidden sm:inline">دليل المختبر</span>
+        </button>
+
+        <button id="sound-btn" onclick="toggleAudio()" class="w-9 h-9 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-700 text-amber-300 flex items-center justify-center transition" title="تشغيل / كتم الصوت">
+          🔊
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== الحاوية الرئيسية ==================== -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-3 sm:px-6 py-4">
+
+    <!-- ==================== 1. شاشة الدخول السينمائية ==================== -->
+    <section id="intro-screen" class="min-h-[78vh] flex items-center justify-center">
+      <div class="max-w-3xl w-full hud-glass rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden">
+        <div class="absolute -top-24 -left-24 w-64 h-64 bg-cyan-500/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -right-24 w-64 h-64 bg-purple-600/15 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 text-xs font-bold mb-4">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+          <span>نظام المحاكاة الفيزيائية والكيميائية ثلاثي الأبعاد</span>
+        </div>
+
+        <h2 class="text-3xl sm:text-5xl font-black text-white mb-3 glow-text-cyan">
+          المجسم المجهول
+        </h2>
+        <p class="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed mb-7">
+          أهلاً بكِ في <span class="text-cyan-300 font-bold">مختبر الاحتواء المتقدم</span>! مهمتكِ هي فحص <span class="text-amber-300 font-bold">5 عينات غامضة</span> في فضاء ثلاثي الأبعاد باستخدام أجهزة الليزر الحراري، القوس الكهربائي، المسرّع المغناطيسي، التفاعل الكيميائي، ومنظار البنية الذرية، ثم توليف سبيكة الإنقاذ في المرحلة النهائية!
+        </p>
+
+        <!-- بطاقات الأنظمة الخمسة -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-7 text-center">
+          <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div class="text-xl mb-1">🔥</div>
+            <div class="text-xs font-extrabold text-amber-300">ليزر البلازما</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">انصهار وتسامي 3D</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div class="text-xl mb-1">⚡</div>
+            <div class="text-xs font-extrabold text-cyan-300">المجس الكهربائي</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">شرارات التوصيل</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div class="text-xl mb-1">🧲</div>
+            <div class="text-xs font-extrabold text-rose-300">المجال المغناطيسي</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">طفو وفرز المعادن</div>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div class="text-xl mb-1">🧪</div>
+            <div class="text-xs font-extrabold text-emerald-300">الحقن الكيميائي</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">فوران وتصاعد غاز</div>
+          </div>
+          <div class="col-span-2 sm:col-span-1 p-3 rounded-2xl bg-slate-950/80 border border-slate-800">
+            <div class="text-xl mb-1">☢️</div>
+            <div class="text-xs font-extrabold text-purple-300">منظار الذرات</div>
+            <div class="text-[10px] text-slate-400 mt-0.5">شبكة ذرية 3D حية</div>
+          </div>
+        </div>
+
+        <!-- اسم الباحثة للشهادة -->
+        <div class="max-w-sm mx-auto mb-6">
+          <input id="player-name" type="text" placeholder="اكتبي اسمكِ ليُطبع على شهادة الإنجاز (اختياري)"
+            class="w-full px-4 py-3 rounded-2xl bg-slate-950/90 border border-cyan-500/35 focus:border-cyan-400 focus:outline-none text-center text-sm text-white placeholder-slate-500" />
+        </div>
+
+        <button onclick="startLab()" class="pulse-cta px-9 py-4 rounded-2xl bg-gradient-to-l from-cyan-400 via-blue-500 to-purple-600 hover:brightness-110 text-slate-950 font-black text-base sm:text-lg shadow-xl transition transform active:scale-95 inline-flex items-center gap-3">
+          <span>🚀</span>
+          <span>تشغيل المختبر ثلاثي الأبعاد</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. شاشة المختبر ثلاثي الأبعاد ==================== -->
+    <section id="lab-screen" class="hidden space-y-4">
+
+      <!-- شريط المهام المتدرجة -->
+      <div class="hud-glass rounded-2xl p-2.5 overflow-x-auto">
+        <div id="mission-steps-bar" class="flex items-center justify-between gap-2 min-w-[560px]">
+          <!-- تُولّد برمجياً -->
+        </div>
+      </div>
+
+      <!-- بطاقة وصف المهمة الحالية -->
+      <div class="hud-glass rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border-cyan-500/35">
+        <div class="space-y-1 max-w-3xl">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="mission-badge" class="px-3 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-black">
+              المهمة 01
+            </span>
+            <span id="mission-topic" class="px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-400/40 text-purple-300 text-xs font-bold">
+              الفلزات والتوصيل الكهربائي
+            </span>
+          </div>
+          <h2 id="mission-title" class="text-base sm:text-xl font-black text-white">
+            بوابة الدائرة الكهربائية
+          </h2>
+          <p id="mission-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            افحصي المجسم داخل الكبسولة لتحديد تصنيفه، نوع التغير الذي يطرأ عليه، وهويته العلمية الدقيقة.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <div class="px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-800 text-xs">
+            <span class="text-slate-400">التجارب:</span>
+            <span id="exp-counter" class="font-black text-amber-400 text-sm mr-1">0</span>
+          </div>
+          <button id="open-deduction-btn" onclick="openDeductionModal()" class="px-5 py-3 rounded-xl bg-gradient-to-l from-emerald-400 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-emerald-500/25 transition flex items-center gap-2">
+            <span>🧠</span>
+            <span>تقديم الاستنتاج العلمي</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- الشبكة الرئيسية: مشهد Three.js 3D + لوحة التحكم والقياس -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- العمود الأيمن: مشهد المختبر ثلاثي الأبعاد (7 أعمدة) -->
+        <div class="lg:col-span-7 hud-glass rounded-3xl p-3.5 flex flex-col justify-between relative">
+          <!-- أدوات التحكم بالكاميرا في الأعلى -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2 z-10">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+              <span class="text-xs font-extrabold text-cyan-300">حجرة الاحتواء 3D (اسحبي لتدوير الكاميرا 360°)</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="autorotate-btn" onclick="toggleAutoRotate()" class="px-2.5 py-1 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-200 text-[11px] font-bold transition">
+                🔄 دوران تلقائي: نشط
+              </button>
+              <button onclick="resetCameraView()" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[11px] font-bold transition">
+                🎯 توسيط
+              </button>
+            </div>
+          </div>
+
+          <!-- حاوية WebGL Canvas -->
+          <div id="webgl-container" class="relative w-full h-[350px] sm:h-[430px] rounded-2xl bg-slate-950 border border-cyan-500/35 overflow-hidden cursor-grab active:cursor-grabbing touch-none">
+            <!-- مؤشرات القياس الحية فوق المشهد 3D -->
+            <div class="absolute top-3 right-3 flex flex-col gap-1.5 pointer-events-none z-10">
+              <div class="px-3 py-1 rounded-xl bg-slate-950/85 border border-amber-500/45 text-xs font-black text-amber-300 flex items-center gap-1.5">
+                <span>🌡️</span>
+                <span id="hud-temp">25°C</span>
+              </div>
+              <div class="px-3 py-1 rounded-xl bg-slate-950/85 border border-cyan-500/45 text-xs font-black text-cyan-300 flex items-center gap-1.5">
+                <span>🧊</span>
+                <span id="hud-phase">صلب</span>
+              </div>
+            </div>
+
+            <div class="absolute top-3 left-3 flex flex-col gap-1.5 pointer-events-none z-10">
+              <div id="hud-elec-tag" class="hidden px-3 py-1 rounded-xl bg-slate-950/85 border border-yellow-400/50 text-xs font-black text-yellow-300">
+                ⚡ <span id="hud-elec-val">موصل للتيار</span>
+              </div>
+              <div id="hud-mag-tag" class="hidden px-3 py-1 rounded-xl bg-slate-950/85 border border-rose-400/50 text-xs font-black text-rose-300">
+                🧲 مجال مغناطيسي نشط
+              </div>
+              <div id="hud-xray-tag" class="hidden px-3 py-1 rounded-xl bg-slate-950/85 border border-purple-400/50 text-xs font-black text-purple-300">
+                ☢️ منظار البنية الذرية
+              </div>
+            </div>
+
+            <!-- شريط حالة أسفل المشهد -->
+            <div class="absolute bottom-3 inset-x-3 px-3.5 py-2 rounded-xl bg-slate-950/85 border border-slate-800 text-xs text-slate-200 flex items-center justify-between pointer-events-none z-10">
+              <span id="scene-status-bar">اسحبي بالماوس أو الإصبع لتدوير المجسم • استخدمي العجلة للتقريب</span>
+              <span class="text-cyan-400 font-black">WebGL 3D</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- العمود الأيسر: أجهزة الفحص والرسم البياني وسجل البيانات (5 أعمدة) -->
+        <div class="lg:col-span-5 flex flex-col justify-between gap-3.5">
+
+          <!-- 1. لوحة ليزر البلازما الحراري -->
+          <div class="hud-glass rounded-2xl p-4 border-amber-500/35">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs sm:text-sm font-extrabold text-amber-300 flex items-center gap-1.5">
+                <span>🔥</span>
+                <span>شعاع البلازما الحراري (التحكم بدرجة الحرارة)</span>
+              </span>
+              <span id="slider-temp-badge" class="px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-200 font-black text-xs">
+                25°C
+              </span>
+            </div>
+            <input id="plasma-temp-slider" type="range" min="-90" max="1200" value="25" step="5"
+              oninput="onPlasmaTempChange(this.value)" class="plasma-slider my-2" />
+            <div class="flex justify-between text-[10px] text-slate-400 font-bold">
+              <span>-90°C تبريد</span>
+              <span>25°C عادي</span>
+              <span>650°C صهر</span>
+              <span>1200°C بلازما</span>
+            </div>
+          </div>
+
+          <!-- 2. أزرار الأجهزة المختبرية الأربعة -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- المجس الكهربائي -->
+            <button id="btn-tool-electric" onclick="toggleElectricTool()" class="tool-btn rounded-2xl p-3 text-right flex items-start gap-2.5">
+              <span class="text-2xl">⚡</span>
+              <div>
+                <div class="font-extrabold text-xs sm:text-sm text-cyan-300">المجس الكهربائي</div>
+                <div class="text-[11px] text-slate-400">قياس التوصيل والعزل</div>
+              </div>
+            </button>
+
+            <!-- المجال المغناطيسي -->
+            <button id="btn-tool-magnet" onclick="toggleMagnetTool()" class="tool-btn rounded-2xl p-3 text-right flex items-start gap-2.5">
+              <span class="text-2xl">🧲</span>
+              <div>
+                <div class="font-extrabold text-xs sm:text-sm text-rose-300">المسرّع المغناطيسي</div>
+                <div class="text-[11px] text-slate-400">طفو وفرز المعادن</div>
+              </div>
+            </button>
+
+            <!-- الحقن الكيميائي -->
+            <button id="btn-tool-chemical" onclick="triggerChemicalTool()" class="tool-btn rounded-2xl p-3 text-right flex items-start gap-2.5">
+              <span class="text-2xl">🧪</span>
+              <div>
+                <div class="font-extrabold text-xs sm:text-sm text-emerald-300">الحقن الكيميائي</div>
+                <div class="text-[11px] text-slate-400">اختبار التفاعل والغاز</div>
+              </div>
+            </button>
+
+            <!-- منظار البنية الذرية -->
+            <button id="btn-tool-xray" onclick="toggleXrayTool()" class="tool-btn rounded-2xl p-3 text-right flex items-start gap-2.5">
+              <span class="text-2xl">☢️</span>
+              <div>
+                <div class="font-extrabold text-xs sm:text-sm text-purple-300">منظار الذرات 3D</div>
+                <div class="text-[11px] text-slate-400">كشف الشبكة الجزيئية</div>
+              </div>
+            </button>
+          </div>
+
+          <!-- لوحة مفاعل التوليف الذري (تظهر في المهمة 5 فقط) -->
+          <div id="synthesizer-panel" class="hidden hud-glass-purple rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-black text-purple-300">⚛️ مفاعل التوليف الذري (المهمة النهائية)</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-200 font-bold">دمج العناصر</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              لصناعة <strong>سبيكة الماغنيليوم</strong> الخفيفة والمقاومة، ارفعي الحرارة إلى <strong>650°C أو أكثر</strong> مع تفعيل <strong>المسرّع المغناطيسي</strong> لدمج الألمنيوم والمغنيسيوم بانتظام!
+            </p>
+            <button onclick="attemptAlloySynthesis()" class="w-full py-2.5 rounded-xl bg-gradient-to-l from-purple-500 to-cyan-500 hover:brightness-110 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+              ⚡ تشغيل نبضة التوليف وصهر السبيكة
+            </button>
+          </div>
+
+          <!-- 3. راسم الإشارة الحي وسجل الملاحظات -->
+          <div class="hud-glass rounded-2xl p-3.5 flex-grow flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-cyan-300">📈 راسم القياسات الفيزيائية اللحظي</span>
+              <span class="text-[10px] text-slate-400">الحرارة (أصفر) • التوصيل (سماوي)</span>
+            </div>
+            <div class="w-full h-20 rounded-xl bg-slate-950 border border-slate-800 overflow-hidden">
+              <canvas id="telemetry-graph" class="w-full h-full block"></canvas>
+            </div>
+
+            <!-- سجل الملاحظات -->
+            <div id="lab-notes-list" class="space-y-1.5 max-h-28 overflow-y-auto pr-1 text-xs">
+              <div class="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 text-slate-400">
+                في انتظار تفعيل أدوات المختبر لفحص العينة الحالية...
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ==================== 3. شاشة الشهادة النهائية ==================== -->
+    <section id="victory-screen" class="hidden py-6">
+      <div id="certificate-sheet" class="max-w-3xl mx-auto hud-glass rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold mb-4">
+          <span>🏆</span>
+          <span>وثيقة اجتياز مختبر المحاكاة ثلاثي الأبعاد</span>
+        </div>
+
+        <h2 class="text-2xl sm:text-4xl font-black text-white mb-2 glow-text-cyan">
+          المجسم المجهول
+        </h2>
+        <p class="text-xs sm:text-sm text-cyan-300 font-bold mb-6">
+          شهادة التميز العلمي في تحليل المادة وخصائصها الفيزيائية والكيميائية
+        </p>
+
+        <div class="p-5 rounded-2xl bg-slate-950/90 border border-cyan-500/30 mb-6">
+          <p class="text-xs text-slate-400 mb-1">يُمنح هذا التقدير العلمي إلى الباحثة المتميزة:</p>
+          <p id="cert-player-name" class="text-2xl sm:text-3xl font-black text-amber-300 my-2">
+            عالمة المستقبل
+          </p>
+          <p class="text-xs sm:text-sm text-slate-300">
+            لنجاحها في فك شفرة جميع العينات المجهولة وتوليف سبيكة الإنقاذ باستخدام التحليل الذري والتجريبي.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+          <div class="p-4 rounded-2xl bg-slate-950/85 border border-emerald-500/35">
+            <div class="text-xs text-slate-400">النتيجة النهائية</div>
+            <div id="cert-score" class="text-2xl font-black text-emerald-400 mt-1">0</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-950/85 border border-purple-500/35">
+            <div class="text-xs text-slate-400">الرتبة العلمية</div>
+            <div id="cert-rank" class="text-lg font-black text-purple-300 mt-1">عبقرية علوم المادة</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-slate-950/85 border border-cyan-500/35">
+            <div class="text-xs text-slate-400">إجمالي التجارب</div>
+            <div id="cert-experiments" class="text-2xl font-black text-cyan-400 mt-1">0</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 no-print">
+          <button onclick="window.print()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 font-extrabold text-sm transition">
+            🖨️ طباعة / حفظ الشهادة PDF
+          </button>
+          <button onclick="startLab()" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-l from-cyan-400 to-emerald-500 text-slate-950 font-black text-sm shadow-lg transition">
+            🔄 خوض التجربة من جديد
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== نافذة الاستنتاج العلمي ==================== -->
+  <div id="deduction-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="max-w-2xl w-full hud-glass rounded-3xl p-5 sm:p-7 my-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 class="text-lg sm:text-xl font-black text-emerald-300 flex items-center gap-2">
+            <span>🧠</span>
+            <span>تقرير الاستنتاج العلمي للعينة</span>
+          </h3>
+          <p class="text-xs text-slate-400">حددي القرارات الثلاثة بدقة بناءً على مشاهداتكِ في المختبر:</p>
+        </div>
+        <button onclick="closeDeductionModal()" class="w-9 h-9 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold">
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800">
+          <div class="text-xs sm:text-sm font-extrabold text-cyan-300 mb-2">1️⃣ تصنيف المادة:</div>
+          <div id="choices-class" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800">
+          <div class="text-xs sm:text-sm font-extrabold text-purple-300 mb-2">2️⃣ نوع التغير الأبرز المرصود:</div>
+          <div id="choices-change" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-950/85 border border-slate-800">
+          <div class="text-xs sm:text-sm font-extrabold text-amber-300 mb-2">3️⃣ الهوية العلمية للمجسم:</div>
+          <div id="choices-identity" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+      </div>
+
+      <div id="deduction-feedback" class="hidden mt-4 p-3.5 rounded-2xl border text-xs sm:text-sm leading-relaxed"></div>
+
+      <div class="mt-5 flex flex-col sm:flex-row items-center justify-end gap-2.5">
+        <button onclick="closeDeductionModal()" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 font-bold text-xs sm:text-sm">
+          العودة للمختبر
+        </button>
+        <button id="submit-deduction-btn" onclick="checkDeduction()" class="w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-l from-emerald-400 to-cyan-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+          اعتماد النتيجة ✅
+        </button>
+        <button id="next-mission-btn" onclick="goNextMission()" class="hidden w-full sm:w-auto px-7 py-3 rounded-xl bg-gradient-to-l from-cyan-400 to-purple-500 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+          الانتقال للمهمة التالية ⬅️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== نافذة دليل المختبر ==================== -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="max-w-xl w-full hud-glass rounded-3xl p-6 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-black text-cyan-300">📘 دليل التحليل العلمي ثلاثي الأبعاد</h3>
+        <button onclick="toggleGuide(false)" class="w-8 h-8 rounded-lg bg-slate-900 text-slate-300">✕</button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-slate-950/85 border border-slate-800">
+          <strong class="text-purple-300">☢️ منظار الذرات 3D:</strong> يكشف البنية الداخلية للمجسم؛ فالعنصر يتكون من نوع واحد من الذرات المتطابقة، والمركب من ذرات مختلفة مرتبطة كيميائياً بنسب ثابتة، والمخلوط من جسيمات غير مترابطة كيميائياً.
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950/85 border border-slate-800">
+          <strong class="text-amber-300">🔥 شعاع البلازما الحراري:</strong> يوضح الانصهار (صلب ← سائل) أو التسامي (صلب ← غاز مباشرة دون سائل)، وكلاهما <strong>تغير فيزيائي</strong> لأنه لا يغيّر تركيب المادة.
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950/85 border border-slate-800">
+          <strong class="text-emerald-300">🧪 الحقن الكيميائي:</strong> حدوث فوران وتصاعد فقاعات غاز وتكوّن مادة جديدة يدل على <strong>تغير كيميائي</strong>.
+        </div>
+      </div>
+      <button onclick="toggleGuide(false)" class="mt-5 w-full py-3 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-sm">
+        فهمت، العودة للمختبر
+      </button>
+    </div>
+  </div>
+
+  <footer class="py-2.5 px-4 text-center text-[11px] text-slate-500 border-t border-slate-900/80 no-print">
+    المجسم المجهول • مختبر المحاكاة ثلاثي الأبعاد لعلوم المادة
+  </footer>
+
+  <!-- ==================== المحرك البرمجي 3D (Three.js) والصوت والمنطق العلمي ==================== -->
+  <script>
+    // -------------------- 1. محرك الصوت الاصطناعي (Web Audio API) --------------------
+    let isMuted = false;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function toggleAudio() {
+      isMuted = !isMuted;
+      document.getElementById('sound-btn').textContent = isMuted ? '🔇' : '🔊';
+      if (!isMuted) playFx('click');
+    }
+
+    function playFx(kind) {
+      if (isMuted) return;
+      try {
+        initAudio();
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (kind === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(580, t);
+          osc.frequency.exponentialRampToValueAtTime(880, t + 0.08);
+          gain.gain.setValueAtTime(0.11, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+          osc.start(t); osc.stop(t + 0.09);
+        } else if (kind === 'electric') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(160, t);
+          osc.frequency.linearRampToValueAtTime(1100, t + 0.12);
+          osc.frequency.linearRampToValueAtTime(240, t + 0.25);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+          osc.start(t); osc.stop(t + 0.26);
+        } else if (kind === 'magnet') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(150, t);
+          osc.frequency.exponentialRampToValueAtTime(440, t + 0.3);
+          gain.gain.setValueAtTime(0.14, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          osc.start(t); osc.stop(t + 0.32);
+        } else if (kind === 'chemical') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(320, t);
+          osc.frequency.exponentialRampToValueAtTime(780, t + 0.18);
+          osc.frequency.exponentialRampToValueAtTime(440, t + 0.36);
+          gain.gain.setValueAtTime(0.13, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+          osc.start(t); osc.stop(t + 0.38);
+        } else if (kind === 'success') {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(freq, t + idx * 0.08);
+            g.gain.setValueAtTime(0.14, t + idx * 0.08);
+            g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + 0.24);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(t + idx * 0.08); o.stop(t + idx * 0.08 + 0.24);
+          });
+        } else if (kind === 'error') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(200, t);
+          osc.frequency.linearRampToValueAtTime(130, t + 0.26);
+          gain.gain.setValueAtTime(0.12, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.start(t); osc.stop(t + 0.28);
+        }
+      } catch (e) {}
+    }
+
+    // -------------------- 2. قاعدة بيانات المهام الخمس (علوم المادة) --------------------
+    const MISSIONS = [
+      {
+        id: 1,
+        short: 'الموصل الفائق',
+        topic: 'الفلزات والتوصيل الكهربائي',
+        title: 'المهمة 01: لغز الناقل المعدني',
+        desc: 'وصلت عينة صلبة ذات بريق محمرّ. استخدمي المجس الكهربائي وشعاع البلازما ومنظار الذرات لتحديد هويتها.',
+        meshType: 'metal_octa',
+        color: 0xea580c,
+        emissive: 0x431407,
+        meltTemp: 1085,
+        boilTemp: 2560,
+        sublimes: false,
+        conductive: true,
+        magneticMode: 'none',
+        chemicalReactive: false,
+        atomicStructure: 'copper_lattice',
+        classification: 'عنصر',
+        changeType: 'تغير فيزيائي',
+        identity: 'النحاس النقي (Cu)',
+        identityChoices: [
+          'النحاس النقي (Cu)',
+          'الثلج الجاف (CO₂)',
+          'برادة الحديد والرمل',
+          'كربونات الكالسيوم (CaCO₃)'
+        ],
+        logs: {
+          heat: '🔥 شعاع البلازما: انصهر المعدن عند 1085°C وتحول إلى سائل متوهج دون تغير تركيبه الكيميائي (تغير فيزيائي).',
+          electric: '⚡ المجس الكهربائي: تمر شرارة كهربائية عالية الجهد عبر العينة! فلز موصل ممتاز للتيار.',
+          magnet: '🧲 المسرّع المغناطيسي: لم ترتفع العينة؛ النحاس فلز غير مغناطيسي.',
+          chemical: '🧪 الحقن الكيميائي: لم يحدث فوران أو تصاعد غاز في المحلول المخفف.',
+          xray: '☢️ منظار الذرات 3D: شبكة بلورية منتظمة مكونة من نوع واحد فقط من الذرات المتطابقة.'
+        },
+        explanation: 'العينة هي عنصر النحاس النقي (Cu)؛ يتكون من نوع واحد فقط من الذرات كما كشف منظار البنية الذرية، ويتميز بتوصيل كهربائي فائق وانصهاره عند 1085°C هو تغير فيزيائي.',
+        hints: {
+          classification: 'انظري عبر منظار الذرات 3D: جميع الذرات متطابقة ومن نوع واحد فقط!',
+          changeType: 'الانصهار بالحرارة يغير حالة المادة من صلبة إلى سائلة دون إنتاج مادة جديدة.',
+          identity: 'فلز ذو بريق محمرّ يوصل الكهرباء بقوة ولا ينجذب للمغناطيس.'
+        }
+      },
+      {
+        id: 2,
+        short: 'حجرة التسامي',
+        topic: 'التغيرات الفيزيائية والمركبات التساهمية',
+        title: 'المهمة 02: لغز التبخر المباشر',
+        desc: 'عينة بلورية بيضاء شديدة البرودة! ارفعي درجة حرارتها تدريجياً بشعاع البلازما وراقبي تحولها الغريب.',
+        meshType: 'ice_crystal',
+        color: 0xe0f2fe,
+        emissive: 0x0284c7,
+        meltTemp: -78,
+        boilTemp: -78,
+        sublimes: true,
+        conductive: false,
+        magneticMode: 'none',
+        chemicalReactive: false,
+        atomicStructure: 'co2_molecules',
+        classification: 'مركب',
+        changeType: 'تغير فيزيائي',
+        identity: 'الثلج الجاف — ثاني أكسيد الكربون الصلب (CO₂)',
+        identityChoices: [
+          'الثلج الجاف — ثاني أكسيد الكربون الصلب (CO₂)',
+          'النحاس النقي (Cu)',
+          'كربونات الكالسيوم (CaCO₃)',
+          'سبيكة الماغنيليوم (Al-Mg)'
+        ],
+        logs: {
+          heat: '🔥 شعاع البلازما: ظاهرة التسامي! تحولت الكتلة الصلبة مباشرة إلى غاز دون المرور بالحالة السائلة (تغير فيزيائي).',
+          electric: '⚡ المجس الكهربائي: انقطع القوس الكهربائي؛ مركب تساهمي عازل للكهرباء.',
+          magnet: '🧲 المسرّع المغناطيسي: لا تتأثر العينة بالمجال المغناطيسي.',
+          chemical: '🧪 الحقن الكيميائي: تصاعد ضباب أبيض بارد نتيجة تسارع التسامي دون تفاعل كيميائي.',
+          xray: '☢️ منظار الذرات 3D: جزيئات مستقلة متطابقة، كل جزيء يضم ذرة كربون مرتبطة بذرتي أكسجين.'
+        },
+        explanation: 'العينة هي الثلج الجاف (مركب ثاني أكسيد الكربون CO₂)؛ يتكون من اتحاد الكربون والأكسجين بنسب ثابتة، ويتسامى من صلب إلى غاز مباشرة (تغير فيزيائي).',
+        hints: {
+          classification: 'كل جزيء في المنظار يجمع ذرة كربون وذرتي أكسجين مرتبطة كيميائياً بنسب ثابتة.',
+          changeType: 'التسامي (صلب ← غاز مباشرة) يغير الحالة الفيزيائية دون تغيير التركيب الكيميائي.',
+          identity: 'ما المادة التي تتسامى مباشرة إلى غاز دون المرور بالحالة السائلة؟'
+        }
+      },
+      {
+        id: 3,
+        short: 'الطفو المغناطيسي',
+        topic: 'المخاليط غير المتجانسة وطرق فصلها',
+        title: 'المهمة 03: لغز الانفصال داخل الحجرة',
+        desc: 'شغّلي المسرّع المغناطيسي ومنظار الذرات 3D لمشاهدة ما يحدث لهذه العينة الحبيبية!',
+        meshType: 'hetero_cluster',
+        color: 0xeab308,
+        emissive: 0x713f12,
+        meltTemp: 1500,
+        boilTemp: 2800,
+        sublimes: false,
+        conductive: false,
+        magneticMode: 'partial_levitate',
+        chemicalReactive: false,
+        atomicStructure: 'hetero_mix',
+        classification: 'مخلوط غير متجانس',
+        changeType: 'تغير فيزيائي',
+        identity: 'برادة الحديد مع الرمل',
+        identityChoices: [
+          'برادة الحديد مع الرمل',
+          'الثلج الجاف — ثاني أكسيد الكربون (CO₂)',
+          'النحاس النقي (Cu)',
+          'سبيكة الماغنيليوم (Al-Mg)'
+        ],
+        logs: {
+          heat: '🔥 شعاع البلازما: احتفظت الحبيبات بخصائصها المنفصلة دون انصهار.',
+          electric: '⚡ المجس الكهربائي: حبيبات الرمل العازلة تمنع مرور تيار منتظم.',
+          magnet: '🧲 المسرّع المغناطيسي: ارتفعت الدقائق الحديدية نحو الأعلى وبقي الرمل في الأسفل! انفصال فيزيائي واضح.',
+          chemical: '🧪 الحقن الكيميائي: ترسب الرمل في القاع دون ذوبان.',
+          xray: '☢️ منظار الذرات 3D: جسيمات مختلفة غير مرتبطة كيميائياً وموزعة بشكل غير منتظم.'
+        },
+        explanation: 'العينة هي مخلوط غير متجانس من برادة الحديد والرمل؛ لأن مكوناته غير موزعة بانتظام وتحتفظ كل مادة بخواصها، لذا أمكن فصل الحديد بالمغناطيس (تغير فيزيائي).',
+        hints: {
+          classification: 'الجسيمات غير مرتبطة كيميائياً وانفصل جزء منها بالمغناطيس وبقي الآخر في الأسفل.',
+          changeType: 'فصل مكونات المخلوط بالمغناطيس يعتمد على خاصية فيزيائية ولا ينتج مادة جديدة.',
+          identity: 'مزيج من حبيبات رملية ودقائق حديدية تنجذب للمغناطيس.'
+        }
+      },
+      {
+        id: 4,
+        short: 'مفاعل الفوران',
+        topic: 'التغيرات الكيميائية والمركبات الأيونية',
+        title: 'المهمة 04: لغز الصخرة المتفاعلة',
+        desc: 'عينة بيضاء طباشيرية صلبة. جربي أداة الحقن الكيميائي وراقبي التغير الذي يحدث في الحجرة!',
+        meshType: 'chalk_dodeca',
+        color: 0xf8fafc,
+        emissive: 0x334155,
+        meltTemp: 825,
+        boilTemp: 1400,
+        sublimes: false,
+        conductive: false,
+        magneticMode: 'none',
+        chemicalReactive: true,
+        atomicStructure: 'caco3_lattice',
+        classification: 'مركب',
+        changeType: 'تغير كيميائي',
+        identity: 'كربونات الكالسيوم (CaCO₃)',
+        identityChoices: [
+          'كربونات الكالسيوم (CaCO₃)',
+          'برادة الحديد مع الرمل',
+          'النحاس النقي (Cu)',
+          'الثلج الجاف (CO₂)'
+        ],
+        logs: {
+          heat: '🔥 شعاع البلازما: تتحمل العينة درجات حرارة مرتفعة قبل التفكك الحراري.',
+          electric: '⚡ المجس الكهربائي: مادة صلبة عازلة للتيار الكهربائي.',
+          magnet: '🧲 المسرّع المغناطيسي: لا يوجد أي انجذاب مغناطيسي.',
+          chemical: '🧪 الحقن الكيميائي: فوران شديد وتصاعد فقاعات غاز CO₂ وتكوّن مادة جديدة! (تغير كيميائي).',
+          xray: '☢️ منظار الذرات 3D: شبكة أيونية منتظمة تجمع الكالسيوم والكربون والأكسجين بنسب ثابتة.'
+        },
+        explanation: 'العينة هي مركب كربونات الكالسيوم (CaCO₃)؛ تتكون من اتحاد 3 عناصر بنسب ثابتة، وعند إضافة الحمض يحدث فوران وتتصاعد فقاعات غاز CO₂ وتتكوّن مواد جديدة (تغير كيميائي).',
+        hints: {
+          classification: 'تتكون من 3 عناصر مختلفة مرتبطة كيميائياً بنسب ثابتة.',
+          changeType: 'الفوران وتصاعد فقاعات غاز جديد عند الحقن الكيميائي هو دليل قاطع على التغير الكيميائي!',
+          identity: 'مركب أبيض طباشيري يفور عند ملامسة الحمض.'
+        }
+      },
+      {
+        id: 5,
+        short: 'مفاعل التوليف',
+        topic: 'المخاليط المتجانسة والسبائك الفلزية',
+        title: 'المهمة 05 (النهائية): صناعة سبيكة الإنقاذ',
+        desc: 'أمامكِ عنصرا الألمنيوم والمغنيسيوم. ارفعي الحرارة إلى 650°C وشغّلي المسرّع المغناطيسي ثم اضغطي (نبضة التوليف) لصناعة سبيكة متجانسة!',
+        meshType: 'raw_dual_metals',
+        color: 0x94a3b8,
+        emissive: 0x1e293b,
+        meltTemp: 650,
+        boilTemp: 2400,
+        sublimes: false,
+        conductive: true,
+        magneticMode: 'levitate_all',
+        chemicalReactive: false,
+        atomicStructure: 'alloy_lattice',
+        isFinalSynthesis: true,
+        classification: 'مخلوط متجانس',
+        changeType: 'تغير فيزيائي',
+        identity: 'سبيكة الماغنيليوم (ألمنيوم + مغنيسيوم)',
+        identityChoices: [
+          'سبيكة الماغنيليوم (ألمنيوم + مغنيسيوم)',
+          'كربونات الكالسيوم (CaCO₃)',
+          'الثلج الجاف (CO₂)',
+          'برادة الحديد مع الرمل'
+        ],
+        logs: {
+          heat: '🔥 شعاع البلازما: انصهر الفلزان عند 650°C وامتزجا بانتظام لتكوين مصهور السبيكة!',
+          electric: '⚡ المجس الكهربائي: السبيكة الفلزية موصل ممتاز للتيار الكهربائي.',
+          magnet: '🧲 المسرّع المغناطيسي: تم تثبيت المصهور في مركز الحجرة بالمجال الكهرومغناطيسي.',
+          chemical: '🧪 الحقن الكيميائي: السبيكة مقاومة للتآكل في المحاليل المخففة.',
+          xray: '☢️ منظار الذرات 3D: ذرات الألمنيوم والمغنيسيوم موزعة بانتظام تام في طور واحد (مخلوط متجانس / سبيكة).'
+        },
+        explanation: 'السبائك الفلزية مثل سبيكة الماغنيليوم تُعد مخاليط متجانسة؛ لأنها تنتج عن صهر ومزج فلزين أو أكثر بانتظام تام دون تفاعل كيميائي يغير هويتهما، وهو تغير فيزيائي يمنح السبيكة صلابة وخفة فائقة!',
+        hints: {
+          classification: 'السبائك المعدنية تتوزع فيها ذرات الفلزات بانتظام تام في طور واحد دون ارتباط كيميائي جديد، لذا تُصنف كمخلوط متجانس.',
+          changeType: 'صهر الفلزات ومزجها لتكوين سبيكة هو تغير فيزيائي يحتفظ فيه كل فلز بخصائصه.',
+          identity: 'السبيكة الناتجة عن دمج الألمنيوم والمغنيسيوم هي سبيكة الماغنيليوم.'
+        }
+      }
+    ];
+
+    // -------------------- 3. متغيرات الحالة والمحرك 3D --------------------
+    let currentMissionIdx = 0;
+    let totalScore = 0;
+    let totalExperiments = 0;
+    let missionExpUsed = new Set();
+
+    let currentTemp = 25;
+    let electricOn = false;
+    let magnetOn = false;
+    let xrayOn = false;
+    let chemicalActive = false;
+    let alloySynthesized = false;
+
+    let selectedClass = null;
+    let selectedChange = null;
+    let selectedIdentity = null;
+
+    // عناصر Three.js
+    let scene, camera, renderer;
+    let chamberGroup, specimenGroup, outerMesh, liquidPoolMesh, atomicGroup;
+    let magnetRings = [];
+    let lightningLines = [];
+    let vaporParticles = [];
+    let bubbleParticles = [];
+    let chemFluidMesh;
+    let autoRotate = true;
+
+    // تحكم الكاميرا باللمس والماوس
+    let isDraggingCam = false;
+    let prevPointer = { x: 0, y: 0 };
+    let spherical = { theta: 0.45, phi: 1.25, radius: 5.4 };
+
+    // بيانات الرسم البياني اللحظي
+    let graphHistory = Array(45).fill({ temp: 25, cond: 0 });
+    let graphCanvas, graphCtx;
+
+    // -------------------- 4. بناء مشهد Three.js 3D الاحترافي --------------------
+    function initThreeJS() {
+      const container = document.getElementById('webgl-container');
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x020617, 0.065);
+
+      camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      updateCameraPosition();
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // الإضاءة الديناميكية
+      const ambientLight = new THREE.AmbientLight(0x38bdf8, 0.55);
+      scene.add(ambientLight);
+
+      const topLight = new THREE.PointLight(0x00f5d4, 1.8, 20);
+      topLight.position.set(0, 4.5, 2);
+      scene.add(topLight);
+
+      const sideLight = new THREE.PointLight(0x9b5de5, 1.5, 20);
+      sideLight.position.set(-4, 1, -3);
+      scene.add(sideLight);
+
+      const thermalLight = new THREE.PointLight(0xff5500, 0, 12);
+      thermalLight.position.set(0, -1.5, 0);
+      thermalLight.name = 'thermalLight';
+      scene.add(thermalLight);
+
+      // بناء قاعدة المختبر والكبسولة الزجاجية
+      chamberGroup = new THREE.Group();
+      scene.add(chamberGroup);
+
+      // شبكة أرضية هولوغرافية
+      const gridHelper = new THREE.GridHelper(14, 28, 0x00f5d4, 0x0f172a);
+      gridHelper.position.y = -1.65;
+      chamberGroup.add(gridHelper);
+
+      // القاعدة المعدنية السفلية والعلوية للكبسولة
+      const baseGeo = new THREE.CylinderGeometry(1.75, 1.95, 0.35, 36);
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.85,
+        roughness: 0.25,
+        emissive: 0x00bbf9,
+        emissiveIntensity: 0.15
+      });
+      const bottomBase = new THREE.Mesh(baseGeo, baseMat);
+      bottomBase.position.y = -1.45;
+      chamberGroup.add(bottomBase);
+
+      const topCap = new THREE.Mesh(baseGeo, baseMat);
+      topCap.position.y = 1.65;
+      chamberGroup.add(topCap);
+
+      // أسطوانة الاحتواء الزجاجية الشفافة
+      const glassGeo = new THREE.CylinderGeometry(1.62, 1.62, 2.85, 36, 1, true);
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.14,
+        roughness: 0.1,
+        metalness: 0.1,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const glassCylinder = new THREE.Mesh(glassGeo, glassMat);
+      glassCylinder.position.y = 0.1;
+      chamberGroup.add(glassCylinder);
+
+      // حلقات المجال الكهرومغناطيسي
+      magnetRings = [];
+      for (let i = 0; i < 3; i++) {
+        const ringGeo = new THREE.TorusGeometry(1.78, 0.03, 12, 48);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xf15bb5,
+          transparent: true,
+          opacity: 0
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = -0.6 + i * 0.7;
+        chamberGroup.add(ring);
+        magnetRings.push(ring);
+      }
+
+      // سائل الحقن الكيميائي داخل الكبسولة
+      const fluidGeo = new THREE.CylinderGeometry(1.56, 1.56, 1.35, 32);
+      const fluidMat = new THREE.MeshPhongMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0,
+        shininess: 90
+      });
+      chemFluidMesh = new THREE.Mesh(fluidGeo, fluidMat);
+      chemFluidMesh.position.y = -0.6;
+      chamberGroup.add(chemFluidMesh);
+
+      // بركة السائل المنصهر في قاع الكبسولة
+      const poolGeo = new THREE.CylinderGeometry(1.25, 1.35, 0.18, 32);
+      const poolMat = new THREE.MeshStandardMaterial({
+        color: 0xff6b00,
+        emissive: 0xff4500,
+        emissiveIntensity: 0.7,
+        roughness: 0.2,
+        metalness: 0.6,
+        transparent: true,
+        opacity: 0
+      });
+      liquidPoolMesh = new THREE.Mesh(poolGeo, poolMat);
+      liquidPoolMesh.position.y = -1.18;
+      chamberGroup.add(liquidPoolMesh);
+
+      // مجموعه المجسم المجهول
+      specimenGroup = new THREE.Group();
+      specimenGroup.position.y = 0.1;
+      chamberGroup.add(specimenGroup);
+
+      // خطوط البرق الكهربائي
+      for (let b = 0; b < 4; b++) {
+        const lineGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(12 * 3);
+        lineGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const lineMat = new THREE.LineBasicMaterial({
+          color: 0x00f5d4,
+          transparent: true,
+          opacity: 0
+        });
+        const line = new THREE.Line(lineGeo, lineMat);
+        chamberGroup.add(line);
+        lightningLines.push(line);
+      }
+
+      // جسيمات البخار والتسامي 3D
+      const pGeo = new THREE.SphereGeometry(0.06, 8, 8);
+      const pMat = new THREE.MeshBasicMaterial({
+        color: 0xe2e8f0,
+        transparent: true,
+        opacity: 0
+      });
+      for (let i = 0; i < 40; i++) {
+        const p = new THREE.Mesh(pGeo, pMat.clone());
+        p.userData = {
+          vx: (Math.random() - 0.5) * 0.02,
+          vy: 0.015 + Math.random() * 0.025,
+          vz: (Math.random() - 0.5) * 0.02,
+          offset: Math.random() * 10
+        };
+        chamberGroup.add(p);
+        vaporParticles.push(p);
+      }
+
+      // فقاعات الغاز الكيميائي 3D
+      const bGeo = new THREE.SphereGeometry(0.045, 8, 8);
+      const bMat = new THREE.MeshBasicMaterial({
+        color: 0xa7f3d0,
+        transparent: true,
+        opacity: 0
+      });
+      for (let i = 0; i < 32; i++) {
+        const b = new THREE.Mesh(bGeo, bMat.clone());
+        b.userData = {
+          speed: 0.02 + Math.random() * 0.025,
+          angle: Math.random() * Math.PI * 2,
+          rad: Math.random() * 1.1
+        };
+        chamberGroup.add(b);
+        bubbleParticles.push(b);
+      }
+
+      // أحداث تدوير وتقريب الكاميرا
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', (e) => {
+        isDraggingCam = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        dom.setPointerCapture(e.pointerId);
+      });
+      dom.addEventListener('pointermove', (e) => {
+        if (!isDraggingCam) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        spherical.theta -= dx * 0.01;
+        spherical.phi = Math.max(0.45, Math.min(2.3, spherical.phi - dy * 0.01));
+        prevPointer = { x: e.clientX, y: e.clientY };
+        updateCameraPosition();
+      });
+      dom.addEventListener('pointerup', (e) => {
+        isDraggingCam = false;
+        try { dom.releasePointerCapture(e.pointerId); } catch (err) {}
+      });
+      dom.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        spherical.radius = Math.max(3.2, Math.min(8.5, spherical.radius + e.deltaY * 0.004));
+        updateCameraPosition();
+      }, { passive: false });
+
+      window.addEventListener('resize', onWindowResize);
+      animate3D();
+    }
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+      camera.position.y = spherical.radius * Math.cos(spherical.phi) + 0.2;
+      camera.position.z = spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+      camera.lookAt(0, 0.1, 0);
+    }
+
+    function resetCameraView() {
+      playFx('click');
+      spherical = { theta: 0.45, phi: 1.25, radius: 5.4 };
+      updateCameraPosition();
+    }
+
+    function toggleAutoRotate() {
+      playFx('click');
+      autoRotate = !autoRotate;
+      document.getElementById('autorotate-btn').textContent = autoRotate
+        ? '🔄 دوران تلقائي: نشط'
+        : '⏸️ دوران تلقائي: متوقف';
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('webgl-container');
+      if (!container || !renderer) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    // بناء مجسم 3D والبنية الذرية لكل مهمة
+    function buildSpecimen3D(mission) {
+      while (specimenGroup.children.length > 0) {
+        specimenGroup.remove(specimenGroup.children[0]);
+      }
+
+      // 1. الغلاف الخارجي للمجسم
+      let geo;
+      if (mission.meshType === 'metal_octa') {
+        geo = new THREE.OctahedronGeometry(0.92, 0);
+      } else if (mission.meshType === 'ice_crystal') {
+        geo = new THREE.DodecahedronGeometry(0.9, 0);
+      } else if (mission.meshType === 'hetero_cluster') {
+        geo = new THREE.IcosahedronGeometry(0.92, 1);
+      } else if (mission.meshType === 'chalk_dodeca') {
+        geo = new THREE.DodecahedronGeometry(0.92, 1);
+      } else {
+        geo = new THREE.TorusKnotGeometry(0.62, 0.24, 72, 16);
+      }
+
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: mission.color,
+        emissive: mission.emissive,
+        emissiveIntensity: 0.35,
+        metalness: mission.conductive ? 0.85 : 0.15,
+        roughness: mission.conductive ? 0.2 : 0.55,
+        transparent: true,
+        opacity: 0.92
+      });
+
+      outerMesh = new THREE.Mesh(geo, mat);
+      specimenGroup.add(outerMesh);
+
+      // 2. البنية الذرية الداخلية (Atomic Group)
+      atomicGroup = new THREE.Group();
+      specimenGroup.add(atomicGroup);
+
+      const atomSphere = new THREE.SphereGeometry(0.11, 14, 14);
+
+      if (mission.atomicStructure === 'copper_lattice') {
+        const m = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.5 });
+        for (let x = -1; x <= 1; x++) {
+          for (let y = -1; y <= 1; y++) {
+            for (let z = -1; z <= 1; z++) {
+              const s = new THREE.Mesh(atomSphere, m);
+              s.position.set(x * 0.42, y * 0.42, z * 0.42);
+              s.userData = { base: s.position.clone(), mag: false };
+              atomicGroup.add(s);
+            }
+          }
+        }
+      } else if (mission.atomicStructure === 'co2_molecules') {
+        const cMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+        const oMat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.4 });
+        const centers = [
+          [0, 0, 0], [-0.45, 0.38, 0.25], [0.45, -0.38, -0.25],
+          [-0.4, -0.4, 0.3], [0.4, 0.4, -0.3]
+        ];
+        centers.forEach(([cx, cy, cz]) => {
+          const mol = new THREE.Group();
+          mol.position.set(cx, cy, cz);
+          const cAtom = new THREE.Mesh(atomSphere, cMat);
+          const o1 = new THREE.Mesh(atomSphere, oMat); o1.position.x = -0.22; o1.scale.setScalar(0.85);
+          const o2 = new THREE.Mesh(atomSphere, oMat); o2.position.x = 0.22; o2.scale.setScalar(0.85);
+          mol.add(cAtom, o1, o2);
+          mol.userData = { base: mol.position.clone(), mag: false };
+          atomicGroup.add(mol);
+        });
+      } else if (mission.atomicStructure === 'hetero_mix') {
+        const sandMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.9, roughness: 0.2 });
+        for (let i = 0; i < 34; i++) {
+          const isIron = i % 2 === 0;
+          const s = new THREE.Mesh(atomSphere, isIron ? ironMat : sandMat);
+          s.position.set(
+            (Math.random() - 0.5) * 1.1,
+            (Math.random() - 0.5) * 1.1,
+            (Math.random() - 0.5) * 1.1
+          );
+          s.userData = { base: s.position.clone(), mag: isIron };
+          atomicGroup.add(s);
+        }
+      } else if (mission.atomicStructure === 'caco3_lattice') {
+        const caMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8 });
+        const co3Mat = new THREE.MeshStandardMaterial({ color: 0xf43f5e });
+        for (let x = -1; x <= 1; x++) {
+          for (let y = -1; y <= 1; y++) {
+            for (let z = -1; z <= 1; z++) {
+              const alt = (x + y + z) % 2 === 0;
+              const s = new THREE.Mesh(atomSphere, alt ? caMat : co3Mat);
+              s.position.set(x * 0.4, y * 0.4, z * 0.4);
+              s.userData = { base: s.position.clone(), mag: false };
+              atomicGroup.add(s);
+            }
+          }
+        }
+      } else {
+        // سبيكة الماغنيليوم (ألمنيوم + مغنيسيوم)
+        const alMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.9 });
+        const mgMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, metalness: 0.9 });
+        for (let x = -1; x <= 1; x++) {
+          for (let y = -1; y <= 1; y++) {
+            for (let z = -1; z <= 1; z++) {
+              const alt = (Math.abs(x + y + z)) % 2 === 0;
+              const s = new THREE.Mesh(atomSphere, alt ? alMat : mgMat);
+              s.position.set(x * 0.4, y * 0.4, z * 0.4);
+              s.userData = { base: s.position.clone(), mag: true };
+              atomicGroup.add(s);
+            }
+          }
+        }
+      }
+
+      atomicGroup.visible = xrayOn;
+    }
+
+    // حلقة التحريك المستمرة WebGL
+    let clock = new THREE.Clock();
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const elapsed = clock.getElapsedTime();
+      const mission = MISSIONS[currentMissionIdx];
+
+      if (autoRotate && !isDraggingCam) {
+        spherical.theta += 0.005;
+        updateCameraPosition();
+      }
+
+      const isSublimated = mission.sublimes && currentTemp >= mission.meltTemp;
+      const isBoiled = !mission.sublimes && currentTemp >= mission.boilTemp;
+      const isMelted = !mission.sublimes && currentTemp >= mission.meltTemp && currentTemp < mission.boilTemp;
+
+      // تحديث إضاءة الليزر الحراري
+      const tLight = scene.getObjectByName('thermalLight');
+      if (tLight) {
+        tLight.intensity = currentTemp > 120 ? Math.min(3.5, (currentTemp - 120) / 300) : 0;
+      }
+
+      // تحديث حالة المجسم الخارجي
+      if (outerMesh) {
+        outerMesh.rotation.y = elapsed * 0.6;
+        outerMesh.rotation.x = Math.sin(elapsed * 0.5) * 0.2;
+
+        // وضع الأشعة السينية X-Ray
+        outerMesh.material.wireframe = xrayOn;
+        outerMesh.material.opacity = xrayOn ? 0.22 : (isSublimated || isBoiled ? 0.12 : (isMelted ? 0.25 : 0.92));
+
+        // التوهج الحراري
+        if (currentTemp > 250 && !xrayOn) {
+          outerMesh.material.emissive.setHex(0xff3b00);
+          outerMesh.material.emissiveIntensity = Math.min(1.2, (currentTemp - 250) / 800);
+        } else {
+          outerMesh.material.emissive.setHex(mission.emissive);
+          outerMesh.material.emissiveIntensity = 0.35;
+        }
+
+        // الطفو المغناطيسي للمعادن المغناطيسية
+        if (magnetOn && mission.magneticMode === 'levitate_all') {
+          specimenGroup.position.y = 0.55 + Math.sin(elapsed * 4) * 0.08;
+        } else {
+          specimenGroup.position.y += (0.1 - specimenGroup.position.y) * 0.1;
+        }
+      }
+
+      // تحديث بركة السائل المنصهر
+      if (liquidPoolMesh) {
+        const targetOp = isMelted ? 0.88 : 0;
+        liquidPoolMesh.material.opacity += (targetOp - liquidPoolMesh.material.opacity) * 0.08;
+        liquidPoolMesh.scale.x = 1 + Math.sin(elapsed * 3) * 0.03;
+        liquidPoolMesh.scale.z = 1 + Math.cos(elapsed * 3) * 0.03;
+      }
+
+      // تحديث الذرات الداخلية
+      if (atomicGroup) {
+        atomicGroup.visible = xrayOn || (magnetOn && mission.magneticMode === 'partial_levitate');
+        const vibAmp = Math.max(0.008, (currentTemp + 90) / 14000);
+
+        atomicGroup.children.forEach((atom, idx) => {
+          if (magnetOn && mission.magneticMode === 'partial_levitate') {
+            if (atom.userData.mag) {
+              // دقائق الحديد تطير للأعلى
+              atom.position.y += (1.15 + Math.sin(elapsed * 5 + idx) * 0.1 - atom.position.y) * 0.07;
+            } else {
+              // الرمل يبقى في الأسفل
+              atom.position.y += (-0.95 - atom.position.y) * 0.07;
+            }
+          } else {
+            atom.position.x = atom.userData.base.x + Math.sin(elapsed * 12 + idx) * vibAmp;
+            atom.position.y = atom.userData.base.y + Math.cos(elapsed * 11 + idx) * vibAmp;
+            atom.position.z = atom.userData.base.z + Math.sin(elapsed * 10 + idx) * vibAmp;
+          }
+        });
+      }
+
+      // تحديث حلقات المجال المغناطيسي
+      magnetRings.forEach((ring, i) => {
+        ring.material.opacity = magnetOn ? 0.55 : 0;
+        if (magnetOn) {
+          ring.position.y = -0.9 + ((elapsed * 1.4 + i * 0.8) % 2.4);
+          const s = 1 - Math.abs(ring.position.y - 0.2) * 0.12;
+          ring.scale.set(s, s, 1);
+        }
+      });
+
+      // تحديث خطوط البرق الكهربائي
+      lightningLines.forEach((line) => {
+        if (electricOn && mission.conductive) {
+          line.material.opacity = 0.85;
+          const pos = line.geometry.attributes.position.array;
+          for (let i = 0; i < 12; i++) {
+            const frac = i / 11;
+            pos[i * 3] = -1.5 + frac * 3.0;
+            pos[i * 3 + 1] = specimenGroup.position.y + (Math.random() - 0.5) * 0.45;
+            pos[i * 3 + 2] = (Math.random() - 0.5) * 0.45;
+          }
+          line.geometry.attributes.position.needsUpdate = true;
+        } else {
+          line.material.opacity = 0;
+        }
+      });
+
+      // تحديث جسيمات البخار والتسامي
+      vaporParticles.forEach((p) => {
+        if (isSublimated || isBoiled) {
+          p.material.opacity = 0.55;
+          p.position.y = -0.5 + ((elapsed * 1.3 + p.userData.offset) % 2.1);
+          p.position.x = Math.sin(elapsed * 2 + p.userData.offset) * 0.85;
+          p.position.z = Math.cos(elapsed * 2 + p.userData.offset) * 0.85;
+        } else {
+          p.material.opacity = 0;
+        }
+      });
+
+      // تحديث سائل الحقن الكيميائي والفقاعات
+      if (chemFluidMesh) {
+        const targetFluidOp = chemicalActive ? 0.34 : 0;
+        chemFluidMesh.material.opacity += (targetFluidOp - chemFluidMesh.material.opacity) * 0.08;
+      }
+      bubbleParticles.forEach((b, idx) => {
+        if (chemicalActive && mission.chemicalReactive) {
+          b.material.opacity = 0.85;
+          b.position.y = -1.1 + ((elapsed * 1.6 + idx * 0.15) % 1.4);
+          b.position.x = Math.cos(b.userData.angle + elapsed) * b.userData.rad;
+          b.position.z = Math.sin(b.userData.angle + elapsed) * b.userData.rad;
+        } else {
+          b.material.opacity = 0;
+        }
+      });
+
+      // تحديث راسم الإشارة اللحظي
+      updateTelemetryGraph(mission);
+
+      renderer.render(scene, camera);
+    }
+
+    // -------------------- 5. راسم الإشارة البياني (Canvas 2D) --------------------
+    function initTelemetryGraph() {
+      graphCanvas = document.getElementById('telemetry-graph');
+      graphCtx = graphCanvas.getContext('2d');
+      graphCanvas.width = graphCanvas.parentElement.clientWidth;
+      graphCanvas.height = graphCanvas.parentElement.clientHeight;
+    }
+
+    function updateTelemetryGraph(mission) {
+      if (!graphCtx) return;
+      const condVal = (electricOn && mission.conductive) ? 85 + Math.random() * 10 : (electricOn ? 5 : 0);
+      graphHistory.push({ temp: currentTemp, cond: condVal });
+      if (graphHistory.length > 50) graphHistory.shift();
+
+      const w = graphCanvas.width;
+      const h = graphCanvas.height;
+      graphCtx.clearRect(0, 0, w, h);
+
+      // خطوط الشبكة
+      graphCtx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      graphCtx.lineWidth = 1;
+      graphCtx.beginPath();
+      graphCtx.moveTo(0, h / 2);
+      graphCtx.lineTo(w, h / 2);
+      graphCtx.stroke();
+
+      // منحنى درجة الحرارة (أصفر/برتقالي)
+      graphCtx.strokeStyle = '#F59E0B';
+      graphCtx.lineWidth = 2;
+      graphCtx.beginPath();
+      graphHistory.forEach((pt, idx) => {
+        const x = (idx / 49) * w;
+        const normT = (pt.temp + 90) / 1290;
+        const y = h - normT * (h - 12) - 6;
+        if (idx === 0) graphCtx.moveTo(x, y);
+        else graphCtx.lineTo(x, y);
+      });
+      graphCtx.stroke();
+
+      // منحنى التوصيلية الكهربائية (سماوي)
+      graphCtx.strokeStyle = '#00F5D4';
+      graphCtx.lineWidth = 2;
+      graphCtx.beginPath();
+      graphHistory.forEach((pt, idx) => {
+        const x = (idx / 49) * w;
+        const normC = pt.cond / 100;
+        const y = h - normC * (h - 12) - 6;
+        if (idx === 0) graphCtx.moveTo(x, y);
+        else graphCtx.lineTo(x, y);
+      });
+      graphCtx.stroke();
+    }
+
+    // -------------------- 6. إدارة التجارب والمهام --------------------
+    function startLab() {
+      playFx('click');
+      currentMissionIdx = 0;
+      totalScore = 0;
+      totalExperiments = 0;
+
+      document.getElementById('intro-screen').classList.add('hidden');
+      document.getElementById('victory-screen').classList.add('hidden');
+      document.getElementById('lab-screen').classList.remove('hidden');
+
+      document.getElementById('hud-mission-pill').classList.remove('hidden');
+      document.getElementById('hud-mission-pill').classList.add('flex');
+      document.getElementById('hud-score-pill').classList.remove('hidden');
+      document.getElementById('hud-score-pill').classList.add('flex');
+
+      if (!renderer) initThreeJS();
+      initTelemetryGraph();
+      loadMission(0);
+    }
+
+    function loadMission(idx) {
+      currentMissionIdx = idx;
+      const m = MISSIONS[idx];
+
+      missionExpUsed.clear();
+      currentTemp = 25;
+      electricOn = false;
+      magnetOn = false;
+      xrayOn = false;
+      chemicalActive = false;
+      alloySynthesized = false;
+
+      selectedClass = null;
+      selectedChange = null;
+      selectedIdentity = null;
+
+      document.getElementById('hud-mission-num').textContent = `${idx + 1} / ${MISSIONS.length}`;
+      document.getElementById('hud-score-val').textContent = totalScore;
+      document.getElementById('mission-badge').textContent = `المهمة 0${m.id}`;
+      document.getElementById('mission-topic').textContent = m.topic;
+      document.getElementById('mission-title').textContent = m.title;
+      document.getElementById('mission-desc').textContent = m.desc;
+      document.getElementById('exp-counter').textContent = '0';
+
+      // إعادة ضبط واجهة الأدوات
+      document.getElementById('plasma-temp-slider').value = 25;
+      document.getElementById('slider-temp-badge').textContent = '25°C';
+      document.getElementById('hud-temp').textContent = '25°C';
+      document.getElementById('hud-phase').textContent = 'صلب';
+
+      ['btn-tool-electric', 'btn-tool-magnet', 'btn-tool-chemical', 'btn-tool-xray'].forEach(id => {
+        document.getElementById(id).classList.remove('active-tool');
+      });
+      ['hud-elec-tag', 'hud-mag-tag', 'hud-xray-tag'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+
+      // إظهار لوحة التوليف في المهمة 5
+      const synthPanel = document.getElementById('synthesizer-panel');
+      if (m.isFinalSynthesis) synthPanel.classList.remove('hidden');
+      else synthPanel.classList.add('hidden');
+
+      document.getElementById('lab-notes-list').innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 text-slate-400">
+          تم تحميل عينة <span class="text-cyan-300 font-bold">المهمة 0${m.id}</span> في حجرة الاحتواء 3D. استخدمي الأدوات لجمع الأدلة.
+        </div>
+      `;
+
+      renderMissionSteps();
+      buildSpecimen3D(m);
+    }
+
+    function renderMissionSteps() {
+      const bar = document.getElementById('mission-steps-bar');
+      bar.innerHTML = MISSIONS.map((m, idx) => {
+        const done = idx < currentMissionIdx;
+        const curr = idx === currentMissionIdx;
+        let cls = 'bg-slate-900/70 border-slate-800 text-slate-500';
+        let icon = '🔒';
+        if (done) {
+          cls = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+          icon = '✅';
+        } else if (curr) {
+          cls = 'bg-cyan-500/20 border-cyan-400 text-cyan-200 shadow-[0_0_15px_rgba(0,245,212,0.25)]';
+          icon = '🔬';
+        }
+        return `
+          <div class="flex-1 px-2.5 py-1.5 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 ${cls}">
+            <span>${icon}</span>
+            <span>0${m.id}. ${m.short}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function recordNote(key, text) {
+      if (!missionExpUsed.has(key)) {
+        missionExpUsed.add(key);
+        totalExperiments++;
+        document.getElementById('exp-counter').textContent = missionExpUsed.size;
+
+        const list = document.getElementById('lab-notes-list');
+        if (missionExpUsed.size === 1) list.innerHTML = '';
+
+        const item = document.createElement('div');
+        item.className = 'p-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/30 text-slate-200';
+        item.textContent = text;
+        list.prepend(item);
+      }
+    }
+
+    function onPlasmaTempChange(val) {
+      currentTemp = parseInt(val, 10);
+      document.getElementById('slider-temp-badge').textContent = `${currentTemp}°C`;
+      document.getElementById('hud-temp').textContent = `${currentTemp}°C`;
+
+      const m = MISSIONS[currentMissionIdx];
+      let phase = 'صلب';
+      if (m.sublimes && currentTemp >= m.meltTemp) {
+        phase = 'غاز (تسامي مباشر!)';
+        recordNote('heat', m.logs.heat);
+      } else if (!m.sublimes && currentTemp >= m.boilTemp) {
+        phase = 'غاز (غليان)';
+        recordNote('heat', m.logs.heat);
+      } else if (!m.sublimes && currentTemp >= m.meltTemp) {
+        phase = 'سائل (منصهر)';
+        recordNote('heat', m.logs.heat);
+      }
+      document.getElementById('hud-phase').textContent = phase;
+    }
+
+    function toggleElectricTool() {
+      playFx('electric');
+      electricOn = !electricOn;
+      const btn = document.getElementById('btn-tool-electric');
+      const tag = document.getElementById('hud-elec-tag');
+      const m = MISSIONS[currentMissionIdx];
+
+      if (electricOn) {
+        btn.classList.add('active-tool');
+        tag.classList.remove('hidden');
+        document.getElementById('hud-elec-val').textContent = m.conductive ? 'موصل ممتاز للكهرباء!' : 'عازل للكهرباء';
+        recordNote('electric', m.logs.electric);
+      } else {
+        btn.classList.remove('active-tool');
+        tag.classList.add('hidden');
+      }
+    }
+
+    function toggleMagnetTool() {
+      playFx('magnet');
+      magnetOn = !magnetOn;
+      const btn = document.getElementById('btn-tool-magnet');
+      const tag = document.getElementById('hud-mag-tag');
+      const m = MISSIONS[currentMissionIdx];
+
+      if (magnetOn) {
+        btn.classList.add('active-tool');
+        tag.classList.remove('hidden');
+        recordNote('magnet', m.logs.magnet);
+      } else {
+        btn.classList.remove('active-tool');
+        tag.classList.add('hidden');
+      }
+    }
+
+    function triggerChemicalTool() {
+      playFx('chemical');
+      chemicalActive = !chemicalActive;
+      const btn = document.getElementById('btn-tool-chemical');
+      const m = MISSIONS[currentMissionIdx];
+
+      if (chemicalActive) {
+        btn.classList.add('active-tool');
+        recordNote('chemical', m.logs.chemical);
+      } else {
+        btn.classList.remove('active-tool');
+      }
+    }
+
+    function toggleXrayTool() {
+      playFx('click');
+      xrayOn = !xrayOn;
+      const btn = document.getElementById('btn-tool-xray');
+      const tag = document.getElementById('hud-xray-tag');
+      const m = MISSIONS[currentMissionIdx];
+
+      if (xrayOn) {
+        btn.classList.add('active-tool');
+        tag.classList.remove('hidden');
+        recordNote('xray', m.logs.xray);
+      } else {
+        btn.classList.remove('active-tool');
+        tag.classList.add('hidden');
+      }
+    }
+
+    // عملية التوليف النهائية في المهمة 5
+    function attemptAlloySynthesis() {
+      if (currentTemp >= 650 && magnetOn) {
+        playFx('success');
+        alloySynthesized = true;
+        if (outerMesh) {
+          outerMesh.material.color.setHex(0x00f5d4);
+          outerMesh.material.emissive.setHex(0x00bbf9);
+          outerMesh.material.emissiveIntensity = 0.6;
+        }
+        recordNote('synthesis', '⚛️ نجح التوليف! اندمج الألمنيوم والمغنيسيوم بانتظام لتكوين (سبيكة الماغنيليوم) المتجانسة!');
+        document.getElementById('scene-status-bar').textContent = '✨ تم توليف سبيكة الماغنيليوم بنجاح! قدّمي الاستنتاج العلمي الآن.';
+      } else {
+        playFx('error');
+        recordNote('synth_warn', '⚠️ شرط التوليف غير مكتمل: ارفعي الحرارة إلى 650°C أو أكثر وفعّلي المسرّع المغناطيسي معاً!');
+      }
+    }
+
+    // -------------------- 7. لوحة الاستنتاج والتحقق --------------------
+    function openDeductionModal() {
+      playFx('click');
+      const m = MISSIONS[currentMissionIdx];
+
+      const classes = ['عنصر', 'مركب', 'مخلوط متجانس', 'مخلوط غير متجانس'];
+      const changes = ['تغير فيزيائي', 'تغير كيميائي'];
+
+      document.getElementById('choices-class').innerHTML = classes.map(v => `
+        <button type="button" onclick="pickChoice('class', '${v}', this)"
+          class="c-btn-class px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition text-right">
+          ${v}
+        </button>
+      `).join('');
+
+      document.getElementById('choices-change').innerHTML = changes.map(v => `
+        <button type="button" onclick="pickChoice('change', '${v}', this)"
+          class="c-btn-change px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition text-right">
+          ${v}
+        </button>
+      `).join('');
+
+      document.getElementById('choices-identity').innerHTML = m.identityChoices.map(v => `
+        <button type="button" onclick="pickChoice('identity', '${v}', this)"
+          class="c-btn-identity px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition text-right">
+          ${v}
+        </button>
+      `).join('');
+
+      selectedClass = null;
+      selectedChange = null;
+      selectedIdentity = null;
+
+      document.getElementById('deduction-feedback').classList.add('hidden');
+      document.getElementById('submit-deduction-btn').classList.remove('hidden');
+      document.getElementById('next-mission-btn').classList.add('hidden');
+      document.getElementById('deduction-modal').classList.remove('hidden');
+    }
+
+    function closeDeductionModal() {
+      playFx('click');
+      document.getElementById('deduction-modal').classList.add('hidden');
+    }
+
+    function pickChoice(group, val, btn) {
+      playFx('click');
+      document.querySelectorAll(`.c-btn-${group}`).forEach(b => {
+        b.classList.remove('border-cyan-400', 'bg-cyan-950/70', 'text-cyan-200');
+        b.classList.add('border-slate-700', 'bg-slate-900', 'text-slate-200');
+      });
+      btn.classList.remove('border-slate-700', 'bg-slate-900', 'text-slate-200');
+      btn.classList.add('border-cyan-400', 'bg-cyan-950/70', 'text-cyan-200');
+
+      if (group === 'class') selectedClass = val;
+      if (group === 'change') selectedChange = val;
+      if (group === 'identity') selectedIdentity = val;
+    }
+
+    function checkDeduction() {
+      const fb = document.getElementById('deduction-feedback');
+      const m = MISSIONS[currentMissionIdx];
+
+      if (!selectedClass || !selectedChange || !selectedIdentity) {
+        playFx('error');
+        fb.className = 'mt-4 p-3.5 rounded-2xl border border-amber-500/40 bg-amber-950/35 text-amber-200 text-xs sm:text-sm';
+        fb.innerHTML = '⚠️ يرجى اختيار جميع القرارات الثلاثة قبل اعتماد النتيجة.';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      if (missionExpUsed.size === 0) {
+        playFx('error');
+        fb.className = 'mt-4 p-3.5 rounded-2xl border border-cyan-500/40 bg-cyan-950/35 text-cyan-200 text-xs sm:text-sm';
+        fb.innerHTML = '🔬 المنهج العلمي يتطلب التجربة أولاً! عودي للمختبر واستخدمي أداة واحدة على الأقل.';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      if (m.isFinalSynthesis && !alloySynthesized) {
+        playFx('error');
+        fb.className = 'mt-4 p-3.5 rounded-2xl border border-purple-500/40 bg-purple-950/40 text-purple-200 text-xs sm:text-sm';
+        fb.innerHTML = '⚛️ يجب تشغيل <strong>نبضة التوليف</strong> في المختبر (عند حرارة 650°C+ مع المسرّع المغناطيسي) لصناعة السبيكة قبل اعتماد النتيجة!';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      if (selectedClass === m.classification && selectedChange === m.changeType && selectedIdentity === m.identity) {
+        playFx('success');
+        const bonus = Math.max(50, 220 - missionExpUsed.size * 25);
+        totalScore += 100 + bonus;
+        document.getElementById('hud-score-val').textContent = totalScore;
+
+        fb.className = 'mt-4 p-4 rounded-2xl border border-emerald-500/50 bg-emerald-950/40 text-emerald-100 text-xs sm:text-sm leading-relaxed';
+        fb.innerHTML = `
+          <div class="font-black text-emerald-300 text-base mb-1">🎉 تحليل علمي متقن! (+${100 + bonus} نقطة)</div>
+          <p>${m.explanation}</p>
+        `;
+        fb.classList.remove('hidden');
+
+        document.getElementById('submit-deduction-btn').classList.add('hidden');
+        const nextBtn = document.getElementById('next-mission-btn');
+        nextBtn.textContent = currentMissionIdx === MISSIONS.length - 1
+          ? 'استلام شهادة الإنجاز النهائية 🏆'
+          : 'الانتقال للمهمة التالية ⬅️';
+        nextBtn.classList.remove('hidden');
+      } else {
+        playFx('error');
+        let hint = '';
+        if (selectedClass !== m.classification) hint = m.hints.classification;
+        else if (selectedChange !== m.changeType) hint = m.hints.changeType;
+        else hint = m.hints.identity;
+
+        fb.className = 'mt-4 p-3.5 rounded-2xl border border-rose-500/40 bg-rose-950/35 text-rose-200 text-xs sm:text-sm';
+        fb.innerHTML = `❌ <strong>راجع قراءات المختبر:</strong> ${hint}`;
+        fb.classList.remove('hidden');
+      }
+    }
+
+    function goNextMission() {
+      playFx('click');
+      document.getElementById('deduction-modal').classList.add('hidden');
+
+      if (currentMissionIdx < MISSIONS.length - 1) {
+        loadMission(currentMissionIdx + 1);
+      } else {
+        showVictory();
+      }
+    }
+
+    function showVictory() {
+      playFx('success');
+      document.getElementById('lab-screen').classList.add('hidden');
+      document.getElementById('victory-screen').classList.remove('hidden');
+
+      const name = document.getElementById('player-name').value.trim();
+      document.getElementById('cert-player-name').textContent = name || 'محققة علمية متميزة';
+      document.getElementById('cert-score').textContent = `${totalScore} نقطة`;
+      document.getElementById('cert-experiments').textContent = `${totalExperiments} تجربة`;
+
+      let rank = 'باحثة علوم المادة المتألقة 🌟';
+      if (totalScore >= 1350) rank = 'عبقرية الفيزياء والكيمياء 👑';
+      else if (totalScore >= 1150) rank = 'خبيرة المختبر الذري 🔬';
+      document.getElementById('cert-rank').textContent = rank;
+    }
+
+    function toggleGuide(show) {
+      playFx('click');
+      const modal = document.getElementById('guide-modal');
+      if (show) modal.classList.remove('hidden');
+      else modal.classList.add('hidden');
+    }
+  </script>
+</body>
+</html>
